@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Anime Eternal Calculator - Klero</title>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Press Start 2P', cursive;
+            background: radial-gradient(circle at top left, #1a1a40, #2c1a55);
+            color: #fff;
+            text-align: center;
+            margin: 0;
+            padding: 20px;
+        }
+        h2 {
+            color: #ffdd00;
+            text-shadow: 2px 2px 5px #000;
+            font-size: 2em;
+            margin-bottom: 20px;
+        }
+        table {
+            width: 95%;
+            margin: 20px auto;
+            border-collapse: collapse;
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 0 20px #7f00ff;
+            background: rgba(30,30,60,0.95);
+        }
+        th, td {
+            padding: 10px;
+            border: 1px solid #ffdd00;
+            text-align: center;
+        }
+        th {
+            background: linear-gradient(90deg, #7f00ff, #e100ff);
+            color: #fff;
+            text-shadow: 1px 1px 2px #000;
+        }
+        tr:hover td {
+            background: rgba(255,255,255,0.1);
+            transform: scale(1.02);
+            transition: 0.3s;
+        }
+        input, select {
+            padding: 5px;
+            border-radius: 5px;
+            border: none;
+            font-weight: bold;
+            text-align: center;
+        }
+        button {
+            padding: 10px 15px;
+            margin: 10px;
+            border: none;
+            border-radius: 8px;
+            background: linear-gradient(45deg, #ffdd00, #ff0055);
+            color: #fff;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 0 15px #ff00aa;
+            transition: all 0.3s ease;
+        }
+        button:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 25px #ff55aa;
+        }
+        .footer {
+            margin-top: 20px;
+            font-size: 14px;
+            color: #aaa;
+        }
+        .total-row td {
+            background: linear-gradient(90deg, #ff0055, #ffdd00);
+            color: #000;
+            font-weight: bold;
+            text-shadow: none;
+        }
+        .hp-bar {
+            height: 10px;
+            border-radius: 5px;
+            background: #333;
+            margin-top: 3px;
+            position: relative;
+        }
+        .hp-fill {
+            height: 100%;
+            border-radius: 5px;
+            background: #00ffdd;
+        }
+    </style>
+</head>
+<body>
+    <h2>Anime Eternal Calculator</h2>
+    <table id="bossTable">
+        <tr>
+            <th>Nom du boss</th>
+            <th>HP du boss</th>
+            <th>DPS ou DPM</th>
+            <th>Type</th>
+            <th>DPS réel</th>
+            <th>Temps (s)</th>
+            <th>Temps (min)</th>
+            <th>Supprimer</th>
+        </tr>
+        <tr>
+            <td><input type="text" class="bossName" placeholder="Dragon"></td>
+            <td><input type="text" class="hp" placeholder="3.47NvD"></td>
+            <td><input type="text" class="dps" placeholder="2.4OcD"></td>
+            <td>
+                <select class="type">
+                    <option value="DPS">DPS</option>
+                    <option value="DPM">DPM</option>
+                </select>
+            </td>
+            <td class="dpsReal"></td>
+            <td class="timeSec"></td>
+            <td class="timeMin"></td>
+            <td><button onclick="deleteRow(this)">❌</button></td>
+        </tr>
+        <tr class="total-row">
+            <td>Total</td>
+            <td>-</td>
+            <td>-</td>
+            <td>-</td>
+            <td id="totalDPS"></td>
+            <td id="totalTimeSec"></td>
+            <td id="totalTimeMin"></td>
+            <td>-</td>
+        </tr>
+    </table>
+    <button onclick="addRow()">Ajouter un boss</button>
+    <button onclick="calculateAll()">Calculer</button>
+    <button onclick="exportCSV()">Exporter CSV</button>
+    <div class="footer">Klero</div>
+
+    <script>
+        const multipliers = {
+            "NVD": 1e60,
+            "OCD": 1e57,
+            "QA": 1e45,
+            "QI": 1e48,
+            "SP": 1e51
+        };
+
+        function parseNotation(value) {
+            if(!value) return 0;
+            value = value.trim();
+            let num = parseFloat(value.slice(0,-3));
+            let suffix = value.slice(-3).toUpperCase();
+            let multiplier = multipliers[suffix] || 1;
+            return num * multiplier;
+        }
+
+        function addRow() {
+            let table = document.getElementById("bossTable");
+            let row = table.insertRow(table.rows.length - 1); // avant la ligne total
+            row.innerHTML = `
+                <td><input type="text" class="bossName" placeholder="Boss"></td>
+                <td><input type="text" class="hp" placeholder="3.47NvD"></td>
+                <td><input type="text" class="dps" placeholder="2.4OcD"></td>
+                <td>
+                    <select class="type">
+                        <option value="DPS">DPS</option>
+                        <option value="DPM">DPM</option>
+                    </select>
+                </td>
+                <td class="dpsReal"></td>
+                <td class="timeSec"></td>
+                <td class="timeMin"></td>
+                <td><button onclick="deleteRow(this)">❌</button></td>
+            `;
+        }
+
+        function deleteRow(btn) {
+            let row = btn.parentNode.parentNode;
+            row.parentNode.removeChild(row);
+            calculateAll();
+        }
+
+        function calculateAll() {
+            let rows = document.querySelectorAll("#bossTable tr");
+            let totalDPS = 0, totalTime = 0;
+
+            for(let i=1; i<rows.length-1; i++){ // ignorer header et total
+                let hp = parseNotation(rows[i].querySelector(".hp").value);
+                let dpsVal = parseNotation(rows[i].querySelector(".dps").value);
+                let type = rows[i].querySelector(".type").value;
+
+                let dps = (type.toUpperCase() === "DPM") ? dpsVal/60 : dpsVal;
+                let timeSec = hp/dps;
+                let timeMin = timeSec/60;
+
+                rows[i].querySelector(".dpsReal").innerHTML = dps.toExponential(2);
+                rows[i].querySelector(".timeSec").innerHTML = timeSec.toExponential(2);
+                rows[i].querySelector(".timeMin").innerHTML = timeMin.toFixed(2);
+
+                totalDPS += dps;
+                totalTime += timeSec;
+            }
+
+            document.getElementById("totalDPS").innerHTML = totalDPS.toExponential(2);
+            document.getElementById("totalTimeSec").innerHTML = totalTime.toExponential(2);
+            document.getElementById("totalTimeMin").innerHTML = (totalTime/60).toFixed(2);
+        }
+
+        function exportCSV() {
+            let csv = "Nom du boss,HP,DPS/Type,DPS réel,Temps(s),Temps(min)\n";
+            let rows = document.querySelectorAll("#bossTable tr");
+            for(let i=1; i<rows.length-1; i++){
+                let name = rows[i].querySelector(".bossName").value;
+                let hp = rows[i].querySelector(".hp").value;
+                let dps = rows[i].querySelector(".dps").value;
+                let type = rows[i].querySelector(".type").value;
+                let dpsReal = rows[i].querySelector(".dpsReal").innerHTML;
+                let timeSec = rows[i].querySelector(".timeSec").innerHTML;
+                let timeMin = rows[i].querySelector(".timeMin").innerHTML;
+                csv += `${name},${hp},${dps}/${type},${dpsReal},${timeSec},${timeMin}\n`;
+            }
+            let blob = new Blob([csv], {type: "text/csv"});
+            let url = URL.createObjectURL(blob);
+            let a = document.createElement("a");
+            a.href = url;
+            a.download = "AnimeEternalCalc.csv";
+            a.click();
+            URL.revokeObjectURL(url);
+        }
+    </script>
+</body>
+</html>
